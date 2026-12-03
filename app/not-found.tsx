@@ -1,15 +1,15 @@
 import Link from 'next/link';
+import { getDict } from '@/lib/lang';
 
-export default function NotFound() {
+export default async function NotFound() {
+  const t = await getDict();
+
   return (
     <section className='card flex flex-col items-center gap-4 px-6 py-8'>
-      <p className='font-display text-3xl text-gold'>Skupina neexistuje</p>
-      <p className='text-sm text-cream/70'>
-        Odkaz je nesprávny alebo skupina už vypršala. Skupiny sa mažú po 30
-        dňoch.
-      </p>
+      <p className='font-display text-3xl text-gold'>{t.notFoundTitle}</p>
+      <p className='text-sm text-cream/70'>{t.notFoundText}</p>
       <Link href='/' className='btn-primary'>
-        Vytvoriť novú skupinu
+        {t.newGroup}
       </Link>
     </section>
   );

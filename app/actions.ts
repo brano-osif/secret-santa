@@ -9,6 +9,9 @@ import {
   cleanNames,
   createRoom as createRoomRecord,
 } from '@/lib/secretSanta';
+import { fmt } from '@/lib/i18n';
+import { getDict } from '@/lib/lang';
+import { MAX_NAME_LENGTH, MAX_NAMES, MIN_NAMES } from '@/lib/limits';
 
 export type FormState = { error?: string | null };
 
@@ -45,16 +48,22 @@ export async function createRoom(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const t = await getDict();
   const names = cleanNames(formData.getAll('names').map(String));
-  if (typeof names === 'string') return { error: names };
+  if (typeof names === 'string')
+    return {
+      error: fmt(t[names], {
+        min: MIN_NAMES,
+        max: MAX_NAMES,
+        length: MAX_NAME_LENGTH,
+      }),
+    };
   const ip = await clientIp();
   const token = String(formData.get('cf-turnstile-response') ?? '');
-  if (!(await isHuman(token, ip)))
-    return { error: 'Overenie zlyhalo. Obnov stránku a skús znova.' };
-  if (!(await allowRoomCreation(ip)))
-    return { error: 'Dnes už odtiaľto vzniklo priveľa skupín. Skús zajtra.' };
+  if (!(await isHuman(token, ip))) return { error: t.errorHuman };
+  if (!(await allowRoomCreation(ip))) return { error: t.errorTooMany };
   const id = await createRoomRecord(names);
-  redirect(`/r/${id}?new=1`);
+  redirect(`/room/${id}?new=1`);
 }
 
 async function remember(id: string, name: string, code: string) {
@@ -62,6 +71,7 @@ async function remember(id: string, name: string, code: string) {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
+    path: '/secret-santa',
     maxAge: 60 * 60 * 24 * 30,
   });
 }
@@ -73,9 +83,9 @@ export async function claimName(
   const id = String(formData.get('room') ?? '');
   const name = String(formData.get('name') ?? '');
   const code = await claim(id, name);
-  if (!code) return { error: `${name} už má vylosované.` };
+  if (!code) return { error: fmt((await getDict()).errorTaken, { name }) };
   await remember(id, name, code);
-  redirect(`/r/${id}`);
+  redirect(`/room/${id}`);
 }
 
 export async function checkCode(
@@ -86,9 +96,19 @@ export async function checkCode(
   const name = String(formData.get('name') ?? '');
   const code = String(formData.get('code') ?? '').trim();
   const result = await checkRoomCode(id, name, code);
-  if (result === 'locked')
-    return { error: 'Priveľa nesprávnych pokusov. Ozvi sa organizátorovi.' };
-  if (result === 'wrong') return { error: 'Nesprávny kód.' };
+  const t = await getDict();
+  if (result === 'locked') return { error: t.errorLocked };
+  if (result === 'wrong') return { error: t.errorWrongCode };
   await remember(id, name, code);
-  redirect(`/r/${id}`);
+  redirect(`/room/${id}`);
+}
+
+export async function setLang(formData: FormData) {
+  const lang = formData.get('lang') === 'en' ? 'en' : 'sk';
+  (await cookies()).set('santa_lang', lang, {
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/secret-santa',
+    maxAge: 60 * 60 * 24 * 365,
+  });
 }

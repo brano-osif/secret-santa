@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Geist, Lobster } from 'next/font/google';
+import { getDict } from '@/lib/lang';
+import { setLang } from './actions';
 import './globals.css';
 
 const geistSans = Geist({
@@ -14,30 +16,49 @@ const lobster = Lobster({
   subsets: ['latin', 'latin-ext'],
 });
 
-export const metadata: Metadata = {
-  title: 'Secret Santa',
-  description: 'Vytvor skupinu, pošli odkaz kamarátom a každý si vylosuje, komu kupuje darček.',
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: 'Secret Santa',
+    description: (await getDict()).description,
+    robots: { index: false, follow: false },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: '#0a2119',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const t = await getDict();
+  const lang = t.lang;
+
   return (
-    <html lang='sk'>
+    <html lang={lang}>
       <body
         className={`${geistSans.variable} ${lobster.variable} antialiased christmas`}>
         <div className='flex min-h-screen justify-center px-5 py-14 font-sans'>
           <main className='flex w-full max-w-[420px] flex-col gap-8'>
-            <header className='flex flex-col items-center gap-2'>
+            <form
+              action={setLang}
+              className='flex justify-end gap-1 text-xs font-semibold'>
+              {(['sk', 'en'] as const).map(l => (
+                <button
+                  key={l}
+                  name='lang'
+                  value={l}
+                  aria-pressed={l === lang}
+                  className={`rounded-full px-3 py-1 uppercase tracking-widest ${l === lang ? 'bg-cream/15 text-cream' : 'text-cream/50 hover:text-cream'}`}>
+                  {l}
+                </button>
+              ))}
+            </form>
+            <header className='-mt-4 flex flex-col items-center gap-2'>
               <p className='text-xs font-semibold uppercase tracking-[0.3em] text-gold'>
-                Vianoce 2026
+                {t.eyebrow}
               </p>
               <Link href='/'>
                 <h1 className='font-display text-6xl text-cream drop-shadow-[0_3px_0_rgba(0,0,0,0.3)]'>

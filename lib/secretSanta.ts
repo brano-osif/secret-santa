@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { db } from './firebaseAdmin';
+import type { Dict } from './i18n';
 import { MAX_NAME_LENGTH, MAX_NAMES, MIN_NAMES } from './limits';
 
 const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -24,16 +25,15 @@ function makeChain(names: string[]): Record<string, string> {
   return Object.fromEntries(s.map((n, i) => [n, s[(i + 1) % s.length]]));
 }
 
-export function cleanNames(raw: string[]): string[] | string {
+export function cleanNames(raw: string[]): string[] | keyof Dict {
   const names = raw.map(n => n.trim().replace(/\s+/g, ' ')).filter(Boolean);
-  if (names.length < MIN_NAMES) return `Zadaj aspoň ${MIN_NAMES} mená.`;
-  if (names.length > MAX_NAMES) return `Najviac ${MAX_NAMES} mien.`;
-  if (names.some(n => n.length > MAX_NAME_LENGTH))
-    return `Meno môže mať najviac ${MAX_NAME_LENGTH} znakov.`;
+  if (names.length < MIN_NAMES) return 'errorMinNames';
+  if (names.length > MAX_NAMES) return 'errorMaxNames';
+  if (names.some(n => n.length > MAX_NAME_LENGTH)) return 'errorNameLength';
   if (names.some(n => /[.#$/[\]\u0000-\u001F\u007F]/.test(n)))
-    return 'Mená nesmú obsahovať znaky . # $ / [ ]';
+    return 'errorBadChars';
   if (new Set(names.map(n => n.toLowerCase())).size !== names.length)
-    return 'Každé meno musí byť iné.';
+    return 'errorDuplicate';
   return names;
 }
 

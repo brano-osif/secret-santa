@@ -3,11 +3,12 @@
 import Script from 'next/script';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { createRoom } from '../actions';
+import { Dict, fmt } from '@/lib/i18n';
 
 const SITE_KEY =
   process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA';
 
-type Props = { min: number; max: number; maxLength: number };
+type Props = { t: Dict; min: number; max: number; maxLength: number };
 
 type Turnstile = {
   render: (el: HTMLElement, options: object) => string;
@@ -21,7 +22,7 @@ declare global {
   }
 }
 
-export default function CreateForm({ min, max, maxLength }: Props) {
+export default function CreateForm({ t, min, max, maxLength }: Props) {
   const [names, setNames] = useState<string[]>(Array(min).fill(''));
   const [state, formAction, pending] = useActionState(createRoom, {
     error: null,
@@ -39,11 +40,11 @@ export default function CreateForm({ min, max, maxLength }: Props) {
     const id = ts.render(widgetRef.current, {
       sitekey: SITE_KEY,
       theme: 'dark',
-      language: 'sk',
+      language: t.lang,
     });
     widgetId.current = id;
     return () => ts.remove(id);
-  }, [scriptReady]);
+  }, [scriptReady, t.lang]);
 
   useEffect(() => {
     if (state.error && widgetId.current)
@@ -69,8 +70,8 @@ export default function CreateForm({ min, max, maxLength }: Props) {
               value={value}
               onChange={e => setName(i, e.target.value)}
               maxLength={maxLength}
-              placeholder={`Meno ${i + 1}`}
-              aria-label={`Meno ${i + 1}`}
+              placeholder={fmt(t.namePlaceholder, { n: i + 1 })}
+              aria-label={fmt(t.namePlaceholder, { n: i + 1 })}
               autoComplete='off'
               className='field w-full min-w-0'
             />
@@ -78,7 +79,7 @@ export default function CreateForm({ min, max, maxLength }: Props) {
               <button
                 type='button'
                 onClick={() => setNames(prev => prev.filter((_, j) => j !== i))}
-                aria-label={`Odstrániť meno ${i + 1}`}
+                aria-label={fmt(t.removeName, { n: i + 1 })}
                 className='btn-ghost w-12 shrink-0 px-0'>
                 ×
               </button>
@@ -91,12 +92,12 @@ export default function CreateForm({ min, max, maxLength }: Props) {
           type='button'
           onClick={() => setNames(prev => [...prev, ''])}
           className='btn-ghost'>
-          + Pridať meno
+          {t.addName}
         </button>
       )}
       <div ref={widgetRef} className='flex min-h-[65px] justify-center' />
       <button type='submit' disabled={pending} className='btn-primary'>
-        {pending ? 'Vytváram…' : 'Vytvoriť skupinu'}
+        {pending ? t.creating : t.create}
       </button>
       {state.error && (
         <p role='alert' className='text-sm text-red-300'>

@@ -1,6 +1,8 @@
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getRecipient, getRoom, Room } from '@/lib/secretSanta';
+import { Dict, fmt } from '@/lib/i18n';
+import { getDict } from '@/lib/lang';
 import NamePicker from '../../components/NamePicker';
 import CodeCheck from '../../components/CodeCheck';
 import ShareLink from '../../components/ShareLink';
@@ -28,20 +30,23 @@ export default async function RoomPage({
   if (!room) notFound();
   const mine = await me(id);
   const isNew = (await searchParams).new === '1';
+  const t = await getDict();
 
   return (
     <>
-      {isNew && <ShareLink />}
-      {mine ? <Result {...mine} /> : <Draw id={id} room={room} />}
+      {isNew && <ShareLink t={t} />}
+      {mine ? <Result t={t} {...mine} /> : <Draw t={t} id={id} room={room} />}
     </>
   );
 }
 
 function Result({
+  t,
   name,
   code,
   recipient,
 }: {
+  t: Dict;
   name: string;
   code: string;
   recipient: string;
@@ -49,18 +54,16 @@ function Result({
   return (
     <section className='flex flex-col gap-6'>
       <div className='card reveal flex flex-col items-center gap-2 px-6 py-10'>
-        <p className='text-cream/70'>Ahoj, {name}!</p>
-        <p className='text-cream/70'>Darček kupuješ pre</p>
+        <p className='text-cream/70'>{fmt(t.hello, { name })}</p>
+        <p className='text-cream/70'>{t.buyingFor}</p>
         <p className='font-display text-6xl break-words text-gold'>
           {recipient}
         </p>
-        <p className='pt-4 text-sm text-cream/60'>
-          Pššt, nikomu to nehovor 🤫
-        </p>
+        <p className='pt-4 text-sm text-cream/60'>{t.secret}</p>
       </div>
       <div className='flex flex-col items-center gap-3'>
         <p className='text-xs font-semibold uppercase tracking-[0.3em] text-cream/60'>
-          Tvoj kód
+          {t.yourCode}
         </p>
         <div className='flex gap-2'>
           {code.split('').map((d, i) => (
@@ -69,25 +72,20 @@ function Result({
             </span>
           ))}
         </div>
-        <p className='max-w-xs pt-1 text-sm text-cream/60'>
-          Sprav si screenshot. S týmto kódom si výsledok pozrieš aj na inom
-          zariadení.
-        </p>
+        <p className='max-w-xs pt-1 text-sm text-cream/60'>{t.screenshot}</p>
       </div>
     </section>
   );
 }
 
-function Draw({ id, room }: { id: string; room: Room }) {
+function Draw({ t, id, room }: { t: Dict; id: string; room: Room }) {
   const taken = room.names.filter(n => Object.hasOwn(room.claims, n));
 
   return (
     <>
-      <p className='text-lg text-balance text-cream/80'>
-        Klikni na svoje meno a vylosuj si, komu kupuješ darček.
-      </p>
-      <NamePicker room={id} names={room.names} taken={taken} />
-      {taken.length > 0 && <CodeCheck room={id} names={taken} />}
+      <p className='text-lg text-balance text-cream/80'>{t.roomIntro}</p>
+      <NamePicker t={t} room={id} names={room.names} taken={taken} />
+      {taken.length > 0 && <CodeCheck t={t} room={id} names={taken} />}
     </>
   );
 }

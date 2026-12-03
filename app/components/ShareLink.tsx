@@ -1,10 +1,11 @@
 'use client';
 
 import { useSyncExternalStore, useState } from 'react';
+import { Dict } from '@/lib/i18n';
 
 const noop = () => () => {};
 
-export default function ShareLink() {
+export default function ShareLink({ t }: { t: Dict }) {
   const url = useSyncExternalStore(
     noop,
     () => window.location.origin + window.location.pathname,
@@ -19,14 +20,11 @@ export default function ShareLink() {
 
   return (
     <section className='card reveal flex flex-col gap-4 px-5 py-6'>
-      <p className='font-display text-3xl text-gold'>Skupina je hotová!</p>
-      <p className='text-sm text-cream/70'>
-        Pošli tento odkaz všetkým v skupine. Každý si vylosuje sám a nikto,
-        ani ty, neuvidí cudzie dvojice. Skupina sa po 30 dňoch zmaže.
-      </p>
+      <p className='font-display text-3xl text-gold'>{t.shareTitle}</p>
+      <p className='text-sm text-cream/70'>{t.shareText}</p>
       <p className='field break-all text-left text-sm select-all'>{url}</p>
       <button type='button' onClick={copy} className='btn-primary'>
-        {copied ? 'Skopírované ✓' : 'Skopírovať odkaz'}
+        {copied ? t.copied : t.copy}
       </button>
     </section>
   );

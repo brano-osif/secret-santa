@@ -2,10 +2,11 @@
 
 import { useActionState } from 'react';
 import { checkCode } from '../actions';
+import { Dict } from '@/lib/i18n';
 
-type Props = { room: string; names: string[] };
+type Props = { t: Dict; room: string; names: string[] };
 
-export default function CodeCheck({ room, names }: Props) {
+export default function CodeCheck({ t, room, names }: Props) {
   const [state, formAction, pending] = useActionState(checkCode, {
     error: null,
   });
@@ -13,7 +14,7 @@ export default function CodeCheck({ room, names }: Props) {
   return (
     <details className='card group px-5 py-4 text-left'>
       <summary className='flex items-center justify-between gap-3 text-cream/80'>
-        Už máš vylosované na inom zariadení?
+        {t.otherDevice}
         <span className='text-gold transition-transform group-open:rotate-45'>
           +
         </span>
@@ -24,10 +25,10 @@ export default function CodeCheck({ room, names }: Props) {
           name='name'
           required
           defaultValue=''
-          aria-label='Tvoje meno'
+          aria-label={t.yourName}
           className='field h-12'>
           <option value='' disabled>
-            Vyber svoje meno
+            {t.pickName}
           </option>
           {names.map(name => (
             <option key={name} value={name}>
@@ -43,12 +44,12 @@ export default function CodeCheck({ room, names }: Props) {
             autoComplete='off'
             pattern='[0-9]{4}'
             maxLength={4}
-            placeholder='Kód'
-            aria-label='Tvoj kód'
+            placeholder={t.code}
+            aria-label={t.yourCode}
             className='field w-full min-w-0 text-center tracking-[0.4em] placeholder:tracking-normal'
           />
           <button type='submit' disabled={pending} className='btn-primary'>
-            {pending ? '…' : 'Zobraziť'}
+            {pending ? '…' : t.show}
           </button>
         </div>
         {state.error && (
