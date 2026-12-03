@@ -28,14 +28,14 @@ export default function ForgetClaim({ t, roomId, name, code }: Props) {
       <p className='text-sm text-cream/80'>
         {fmt(t.forgetWarning, { name, code })}
       </p>
-      <div className='flex w-full gap-3'>
-        <button type='submit' className='btn-ghost flex-1'>
+      <div className='flex w-full flex-col gap-3'>
+        <button type='submit' className='btn-ghost'>
           {t.forgetConfirm}
         </button>
         <button
           type='button'
           onClick={() => setConfirming(false)}
-          className='btn-primary flex-1'>
+          className='btn-primary'>
           {t.forgetCancel}
         </button>
       </div>
