@@ -66,6 +66,19 @@ export default async function RootLayout({
               </Link>
             </header>
             {children}
+            <footer className='mt-auto flex justify-center gap-2 pt-10 text-xs text-cream/40'>
+              <span>{t.footerMade}</span>
+              <span aria-hidden>·</span>
+              <a href='https://osif.digital' className='hover:text-cream'>
+                osif.digital
+              </a>
+              <span aria-hidden>·</span>
+              <a
+                href='https://github.com/brano-osif/secret-santa'
+                className='hover:text-cream'>
+                {t.footerSource}
+              </a>
+            </footer>
           </main>
         </div>
       </body>
