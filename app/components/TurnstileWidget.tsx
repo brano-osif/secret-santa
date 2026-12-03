@@ -36,6 +36,7 @@ export default function TurnstileWidget({ lang, resetAfter }: Props) {
       sitekey: SITE_KEY,
       theme: 'dark',
       language: lang,
+      appearance: 'interaction-only',
     });
     widgetId.current = id;
     return () => api.remove(id);
@@ -53,7 +54,7 @@ export default function TurnstileWidget({ lang, resetAfter }: Props) {
         strategy='afterInteractive'
         onReady={() => setScriptLoaded(true)}
       />
-      <div ref={containerRef} className='flex min-h-[65px] justify-center' />
+      <div ref={containerRef} className='flex justify-center' />
     </>
   );
 }

@@ -39,7 +39,7 @@ export default async function RootLayout({
     <html lang={t.lang}>
       <body
         className={`${geistSans.variable} ${lobster.variable} antialiased christmas`}>
-        <div className='flex min-h-screen justify-center px-5 py-14 font-sans'>
+        <div className='relative z-10 flex min-h-screen justify-center px-5 py-14 font-sans'>
           <main className='flex w-full max-w-[420px] flex-col gap-8'>
             <form
               action={setLangAction}
