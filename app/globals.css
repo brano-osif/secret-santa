@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant short (@media (max-height: 780px));
+
 :root {
     --background: #0a2119;
     --foreground: #f7faf7;
@@ -26,18 +28,19 @@ body {
 }
 
 body.christmas {
-    --background: #092017;
+    --background: #0a2119;
     --foreground: #f7faf7;
 
-    background: radial-gradient(1200px 600px at 50% -10%, rgba(255, 255, 255, 0.06), transparent 60%),
-    linear-gradient(160deg, #0c2a1f 0%, #0a2119 45%, #081611 100%);
-    min-height: 100vh;
+    background: radial-gradient(900px 420px at 50% 0%, rgba(255, 255, 255, 0.035), transparent 70%),
+    #0a2119;
+    min-height: 100dvh;
     text-align: center;
+    position: relative;
 }
 
 body.christmas::after {
     content: "";
-    position: fixed;
+    position: absolute;
     inset: 0 0 auto 0;
     height: 12px;
     z-index: 20;

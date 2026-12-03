@@ -4,6 +4,7 @@ import { db } from './firebaseAdmin';
 import type { Dict } from './i18n';
 import {
   CODE_LENGTH,
+  MAX_BUDGET,
   MAX_NAME_LENGTH,
   MAX_NAMES,
   MAX_WRONG_CODES_PER_DAY,
@@ -17,6 +18,7 @@ export type Room = {
   assignments: Record<string, string>;
   claims: Record<string, string>;
   expiresAt: number;
+  budget?: number;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -94,12 +96,25 @@ export async function allowRoomCreation(ip: string): Promise<boolean> {
   return committed;
 }
 
-export async function createRoom(names: string[]): Promise<string> {
+export function cleanBudget(raw: string): number | null | 'errorBudget' {
+  const text = raw.trim();
+  if (!text) return null;
+  const budget = Number(text);
+  if (!Number.isInteger(budget) || budget < 1 || budget > MAX_BUDGET)
+    return 'errorBudget';
+  return budget;
+}
+
+export async function createRoom(
+  names: string[],
+  budget: number | null,
+): Promise<string> {
   const id = newRoomId();
   await rooms.child(id).set({
     names,
     assignments: giftLoop(names),
     expiresAt: Date.now() + ROOM_LIFETIME_DAYS * DAY_MS,
+    ...(budget ? { budget } : {}),
   });
   return id;
 }
@@ -115,13 +130,12 @@ function isClaimedWith(room: Room, name: string, code: string) {
   return Object.hasOwn(room.claims, name) && room.claims[name] === code;
 }
 
-export async function getRecipient(
-  id: string,
+export function recipientFor(
+  room: Room,
   name: string,
   code: string,
-): Promise<string | null> {
-  const room = await getRoom(id);
-  if (!room || !isClaimedWith(room, name, code)) return null;
+): string | null {
+  if (!isClaimedWith(room, name, code)) return null;
   return room.assignments[name] ?? null;
 }
 

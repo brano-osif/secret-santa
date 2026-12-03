@@ -6,6 +6,7 @@ import {
   allowRoomCreation,
   checkCode,
   claim,
+  cleanBudget,
   cleanNames,
   createRoom,
 } from '@/lib/secretSanta';
@@ -15,9 +16,14 @@ import {
   readClaim,
   rememberClaim,
 } from '@/lib/claimCookie';
-import { fmt } from '@/lib/i18n';
+import { fmt, formatNumber } from '@/lib/i18n';
 import { getDict } from '@/lib/lang';
-import { MAX_NAME_LENGTH, MAX_NAMES, MIN_NAMES } from '@/lib/limits';
+import {
+  MAX_BUDGET,
+  MAX_NAME_LENGTH,
+  MAX_NAMES,
+  MIN_NAMES,
+} from '@/lib/limits';
 
 export type FormState = { error?: string | null };
 
@@ -54,16 +60,21 @@ export async function createRoomAction(
   formData: FormData,
 ): Promise<FormState> {
   const t = await getDict();
-  const names = cleanNames(formData.getAll('names').map(String));
+  const names = cleanNames(formData.getAll('participant').map(String));
   if (typeof names === 'string') {
     const limits = { min: MIN_NAMES, max: MAX_NAMES, length: MAX_NAME_LENGTH };
     return { error: fmt(t[names], limits) };
   }
+  const budget = cleanBudget(String(formData.get('budget') ?? ''));
+  if (budget === 'errorBudget')
+    return {
+      error: fmt(t.errorBudget, { max: formatNumber(t.lang, MAX_BUDGET) }),
+    };
   const ip = await clientIp();
   const token = String(formData.get('cf-turnstile-response') ?? '');
   if (!(await isHuman(token, ip))) return { error: t.errorHuman };
   if (!(await allowRoomCreation(ip))) return { error: t.errorTooMany };
-  const roomId = await createRoom(names);
+  const roomId = await createRoom(names, budget);
   redirect(`/room/${roomId}?new=1`);
 }
 

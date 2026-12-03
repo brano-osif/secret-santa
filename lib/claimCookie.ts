@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { ROOM_LIFETIME_DAYS } from './limits';
-import { getRecipient } from './secretSanta';
+import { getRoom, recipientFor, type Room } from './secretSanta';
 
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -39,11 +39,14 @@ export async function forgetClaim(roomId: string) {
   });
 }
 
-export async function readClaim(roomId: string) {
+export async function readClaim(roomId: string, loadedRoom?: Room) {
   try {
     const raw = (await cookies()).get(claimCookieName(roomId))?.value;
-    const { name, code } = JSON.parse(raw ?? '');
-    const recipient = await getRecipient(roomId, String(name), String(code));
+    if (!raw) return null;
+    const { name, code } = JSON.parse(raw);
+    const room = loadedRoom ?? (await getRoom(roomId));
+    if (!room) return null;
+    const recipient = recipientFor(room, String(name), String(code));
     return recipient
       ? { name: String(name), code: String(code), recipient }
       : null;

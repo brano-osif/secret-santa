@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getRoom, Room } from '@/lib/secretSanta';
 import { readClaim } from '@/lib/claimCookie';
-import { Dict, fmt } from '@/lib/i18n';
+import { Dict, fmt, formatNumber } from '@/lib/i18n';
 import { getDict } from '@/lib/lang';
 import NamePicker from '../../components/NamePicker';
 import CodeCheck from '../../components/CodeCheck';
@@ -19,7 +19,7 @@ export default async function RoomPage({
   const { id } = await params;
   const room = await getRoom(id);
   if (!room) notFound();
-  const myClaim = await readClaim(id);
+  const myClaim = await readClaim(id, room);
   const isNew = (await searchParams).new === '1';
   const t = await getDict();
 
@@ -27,7 +27,7 @@ export default async function RoomPage({
     <>
       {isNew && <ShareLink t={t} />}
       {myClaim ? (
-        <Result t={t} roomId={id} {...myClaim} />
+        <Result t={t} roomId={id} budget={room.budget} {...myClaim} />
       ) : (
         <Draw t={t} id={id} room={room} />
       )}
@@ -41,12 +41,14 @@ export default async function RoomPage({
 function Result({
   t,
   roomId,
+  budget,
   name,
   code,
   recipient,
 }: {
   t: Dict;
   roomId: string;
+  budget?: number;
   name: string;
   code: string;
   recipient: string;
@@ -59,6 +61,11 @@ function Result({
         <p className='font-display text-6xl break-words text-gold'>
           {recipient}
         </p>
+        {budget ? (
+          <p className='mt-3 rounded-full bg-gold/15 px-4 py-1.5 text-base font-semibold text-gold'>
+            {fmt(t.budgetShown, { amount: formatNumber(t.lang, budget) })}
+          </p>
+        ) : null}
         <p className='pt-4 text-sm text-cream/60'>{t.secret}</p>
       </div>
       <div className='flex flex-col items-center gap-3'>
@@ -84,7 +91,7 @@ function Draw({ t, id, room }: { t: Dict; id: string; room: Room }) {
 
   return (
     <>
-      <p className='text-lg text-balance text-cream/80'>{t.roomIntro}</p>
+      <p className='text-base text-balance text-cream/80'>{t.roomIntro}</p>
       <NamePicker t={t} room={id} names={room.names} taken={taken} />
       {taken.length > 0 && <CodeCheck t={t} room={id} names={taken} />}
     </>

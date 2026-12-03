@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useSyncExternalStore } from 'react';
+import { copyText } from '@/lib/copyText';
 import { Dict } from '@/lib/i18n';
 
 const neverChanges = () => () => {};
@@ -16,14 +17,13 @@ export default function ShareLink({ t }: { t: Dict }) {
   const urlRef = useRef<HTMLParagraphElement>(null);
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(roomUrl);
+    if (await copyText(roomUrl)) {
       setCopied(true);
-    } catch {
-      setCopyFailed(true);
-      if (urlRef.current)
-        window.getSelection()?.selectAllChildren(urlRef.current);
+      return;
     }
+    setCopyFailed(true);
+    if (urlRef.current)
+      window.getSelection()?.selectAllChildren(urlRef.current);
   }
 
   return (

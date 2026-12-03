@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { claimNameAction } from '../actions';
 import { Dict, fmt } from '@/lib/i18n';
 
@@ -8,6 +8,15 @@ type Props = { t: Dict; room: string; names: string[]; taken: string[] };
 
 export default function NamePicker({ t, room, names, taken }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
+  const confirmRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (selected)
+      confirmRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+  }, [selected]);
   const [state, formAction, pending] = useActionState(claimNameAction, {
     error: null,
   });
@@ -15,6 +24,7 @@ export default function NamePicker({ t, room, names, taken }: Props) {
   if (selected) {
     return (
       <form
+        ref={confirmRef}
         action={formAction}
         className='card reveal flex flex-col items-center gap-5 px-6 py-8'>
         <input type='hidden' name='room' value={room} />

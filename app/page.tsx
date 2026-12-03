@@ -7,7 +7,7 @@ export default async function Home() {
 
   return (
     <>
-      <p className='text-lg text-balance text-cream/80'>{t.createIntro}</p>
+      <p className='text-base text-balance text-cream/80'>{t.createIntro}</p>
       <CreateForm
         t={t}
         min={MIN_NAMES}

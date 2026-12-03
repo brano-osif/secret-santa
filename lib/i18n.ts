@@ -10,6 +10,11 @@ const sk = {
   namePlaceholder: 'Meno {n}',
   removeName: 'Odstrániť meno {n}',
   addName: '+ Pridať meno',
+  budgetLabel: 'Rozpočet na darček (nepovinné)',
+  budgetShown: 'Rozpočet: {amount}\u00a0€',
+  shareApp: 'Poslať Secret Santa ďalej',
+  shareAppText: 'Secret Santa pre partiu. Každý si vylosuje, koho obdaruje.',
+  shareAppCopied: 'Odkaz skopírovaný ✓',
   create: 'Vytvoriť skupinu',
   creating: 'Vytváram…',
   shareTitle: 'Skupina je hotová!',
@@ -66,6 +71,7 @@ const sk = {
   errorNameLength: 'Meno môže mať najviac {length} znakov.',
   errorBadChars: 'Mená nesmú obsahovať znaky . # $ / [ ]',
   errorDuplicate: 'Mená sa nesmú opakovať.',
+  errorBudget: 'Rozpočet musí byť celé číslo od\u00a01 do\u00a0{max}\u00a0€.',
 };
 
 export type Dict = typeof sk;
@@ -80,6 +86,12 @@ const en: Dict = {
   namePlaceholder: 'Name {n}',
   removeName: 'Remove name {n}',
   addName: '+ Add name',
+  budgetLabel: 'Gift budget (optional)',
+  budgetShown: 'Budget: €{amount}',
+  shareApp: 'Share Secret Santa',
+  shareAppText:
+    'Secret Santa for your group. Everyone draws who they buy a gift for.',
+  shareAppCopied: 'Link copied ✓',
   create: 'Create group',
   creating: 'Creating…',
   shareTitle: 'Your group is ready!',
@@ -135,9 +147,14 @@ const en: Dict = {
   errorNameLength: 'A name can have at most {length} characters.',
   errorBadChars: "Names can't contain . # $ / [ ]",
   errorDuplicate: 'Every name must be different.',
+  errorBudget: 'The budget must be a whole number from €1 to €{max}.',
 };
 
 export const dictionaries: Record<Lang, Dict> = { sk, en };
+
+export function formatNumber(lang: string, value: number) {
+  return value.toLocaleString(lang === 'sk' ? 'sk-SK' : 'en-GB');
+}
 
 export function fmt(text: string, vars: Record<string, string | number>) {
   return text.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
