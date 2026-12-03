@@ -33,7 +33,7 @@ const sk = {
   secret: 'Pššt, nikomu ani slovo 🤫',
   yourCode: 'Tvoj kód',
   screenshot:
-    'Sprav si screenshot. S\u00a0týmto kódom si výsledok pozrieš aj na inom zariadení. A\u00a0odkaz na skupinu si nestrať, bez neho sa sem nedostaneš.',
+    'Sprav si screenshot. S\u00a0týmto kódom si výsledok pozrieš aj na inom zariadení. A\u00a0odkaz na skupinu nestrať, bez neho sa sem nedostaneš.',
   otherDevice: 'Už máš vylosované na inom zariadení?',
   pickName: 'Vyber svoje meno',
   yourName: 'Tvoje meno',
