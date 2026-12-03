@@ -1,22 +1,13 @@
-import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getRecipient, getRoom, Room } from '@/lib/secretSanta';
+import { getRoom, Room } from '@/lib/secretSanta';
+import { readClaim } from '@/lib/claimCookie';
 import { Dict, fmt } from '@/lib/i18n';
 import { getDict } from '@/lib/lang';
 import NamePicker from '../../components/NamePicker';
 import CodeCheck from '../../components/CodeCheck';
 import ShareLink from '../../components/ShareLink';
-
-async function me(id: string) {
-  try {
-    const raw = (await cookies()).get(`santa_${id}`)?.value;
-    const { name, code } = JSON.parse(raw ?? '');
-    const recipient = await getRecipient(id, String(name), String(code));
-    return recipient ? { name, code, recipient } : null;
-  } catch {
-    return null;
-  }
-}
+import ForgetClaim from '../../components/ForgetClaim';
 
 export default async function RoomPage({
   params,
@@ -28,25 +19,34 @@ export default async function RoomPage({
   const { id } = await params;
   const room = await getRoom(id);
   if (!room) notFound();
-  const mine = await me(id);
+  const myClaim = await readClaim(id);
   const isNew = (await searchParams).new === '1';
   const t = await getDict();
 
   return (
     <>
       {isNew && <ShareLink t={t} />}
-      {mine ? <Result t={t} {...mine} /> : <Draw t={t} id={id} room={room} />}
+      {myClaim ? (
+        <Result t={t} roomId={id} {...myClaim} />
+      ) : (
+        <Draw t={t} id={id} room={room} />
+      )}
+      <Link href='/' className='btn-ghost mt-4 self-center text-sm'>
+        {t.createOwn}
+      </Link>
     </>
   );
 }
 
 function Result({
   t,
+  roomId,
   name,
   code,
   recipient,
 }: {
   t: Dict;
+  roomId: string;
   name: string;
   code: string;
   recipient: string;
@@ -66,14 +66,15 @@ function Result({
           {t.yourCode}
         </p>
         <div className='flex gap-2'>
-          {code.split('').map((d, i) => (
+          {code.split('').map((digit, i) => (
             <span key={i} className='code-digit'>
-              {d}
+              {digit}
             </span>
           ))}
         </div>
         <p className='max-w-xs pt-1 text-sm text-cream/60'>{t.screenshot}</p>
       </div>
+      <ForgetClaim t={t} roomId={roomId} name={name} code={code} />
     </section>
   );
 }

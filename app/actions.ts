@@ -4,11 +4,17 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
   allowRoomCreation,
-  checkCode as checkRoomCode,
+  checkCode,
   claim,
   cleanNames,
-  createRoom as createRoomRecord,
+  createRoom,
 } from '@/lib/secretSanta';
+import {
+  cookieOptions,
+  forgetClaim,
+  readClaim,
+  rememberClaim,
+} from '@/lib/claimCookie';
 import { fmt } from '@/lib/i18n';
 import { getDict } from '@/lib/lang';
 import { MAX_NAME_LENGTH, MAX_NAMES, MIN_NAMES } from '@/lib/limits';
@@ -16,13 +22,12 @@ import { MAX_NAME_LENGTH, MAX_NAMES, MIN_NAMES } from '@/lib/limits';
 export type FormState = { error?: string | null };
 
 const TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';
-
 async function clientIp() {
   const h = await headers();
-  const secret = process.env.SANTA_PROXY_SECRET;
-  if (secret && h.get('x-santa-proxy-secret') === secret)
-    return h.get('x-santa-client-ip') ?? 'unknown';
-  return h.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
+  const proxySecret = process.env.SANTA_PROXY_SECRET;
+  if (proxySecret && h.get('x-santa-proxy-secret') === proxySecret)
+    return h.get('x-santa-client-ip') || 'unknown';
+  return h.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
 }
 
 async function isHuman(token: string, ip: string) {
@@ -44,71 +49,58 @@ async function isHuman(token: string, ip: string) {
   }
 }
 
-export async function createRoom(
+export async function createRoomAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const t = await getDict();
   const names = cleanNames(formData.getAll('names').map(String));
-  if (typeof names === 'string')
-    return {
-      error: fmt(t[names], {
-        min: MIN_NAMES,
-        max: MAX_NAMES,
-        length: MAX_NAME_LENGTH,
-      }),
-    };
+  if (typeof names === 'string') {
+    const limits = { min: MIN_NAMES, max: MAX_NAMES, length: MAX_NAME_LENGTH };
+    return { error: fmt(t[names], limits) };
+  }
   const ip = await clientIp();
   const token = String(formData.get('cf-turnstile-response') ?? '');
   if (!(await isHuman(token, ip))) return { error: t.errorHuman };
   if (!(await allowRoomCreation(ip))) return { error: t.errorTooMany };
-  const id = await createRoomRecord(names);
-  redirect(`/room/${id}?new=1`);
+  const roomId = await createRoom(names);
+  redirect(`/room/${roomId}?new=1`);
 }
 
-async function remember(id: string, name: string, code: string) {
-  (await cookies()).set(`santa_${id}`, JSON.stringify({ name, code }), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/secret-santa',
-    maxAge: 60 * 60 * 24 * 30,
-  });
-}
-
-export async function claimName(
+export async function claimNameAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const id = String(formData.get('room') ?? '');
+  const roomId = String(formData.get('room') ?? '');
   const name = String(formData.get('name') ?? '');
-  const code = await claim(id, name);
-  if (!code) return { error: fmt((await getDict()).errorTaken, { name }) };
-  await remember(id, name, code);
-  redirect(`/room/${id}`);
+  const t = await getDict();
+  if (await readClaim(roomId)) return { error: t.errorAlreadyDrawn };
+  const code = await claim(roomId, name);
+  if (!code) return { error: fmt(t.errorTaken, { name }) };
+  await rememberClaim(roomId, name, code);
+  redirect(`/room/${roomId}`);
 }
 
-export async function checkCode(
+export async function checkCodeAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const id = String(formData.get('room') ?? '');
+  const roomId = String(formData.get('room') ?? '');
   const name = String(formData.get('name') ?? '');
   const code = String(formData.get('code') ?? '').trim();
-  const result = await checkRoomCode(id, name, code);
+  const result = await checkCode(roomId, name, code);
   const t = await getDict();
   if (result === 'locked') return { error: t.errorLocked };
   if (result === 'wrong') return { error: t.errorWrongCode };
-  await remember(id, name, code);
-  redirect(`/room/${id}`);
+  await rememberClaim(roomId, name, code);
+  redirect(`/room/${roomId}`);
 }
 
-export async function setLang(formData: FormData) {
+export async function setLangAction(formData: FormData) {
   const lang = formData.get('lang') === 'en' ? 'en' : 'sk';
-  (await cookies()).set('santa_lang', lang, {
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/secret-santa',
-    maxAge: 60 * 60 * 24 * 365,
-  });
+  (await cookies()).set('santa_lang', lang, cookieOptions(365));
+}
+
+export async function forgetClaimAction(formData: FormData) {
+  await forgetClaim(String(formData.get('room') ?? ''));
 }

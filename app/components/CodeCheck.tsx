@@ -1,15 +1,18 @@
 'use client';
 
-import { useActionState } from 'react';
-import { checkCode } from '../actions';
+import { useActionState, useState } from 'react';
+import { checkCodeAction } from '../actions';
 import { Dict } from '@/lib/i18n';
+import { CODE_LENGTH } from '@/lib/limits';
 
 type Props = { t: Dict; room: string; names: string[] };
 
 export default function CodeCheck({ t, room, names }: Props) {
-  const [state, formAction, pending] = useActionState(checkCode, {
+  const [state, formAction, pending] = useActionState(checkCodeAction, {
     error: null,
   });
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
 
   return (
     <details className='card group px-5 py-4 text-left'>
@@ -24,15 +27,16 @@ export default function CodeCheck({ t, room, names }: Props) {
         <select
           name='name'
           required
-          defaultValue=''
+          value={name}
+          onChange={e => setName(e.target.value)}
           aria-label={t.yourName}
           className='field h-12'>
           <option value='' disabled>
             {t.pickName}
           </option>
-          {names.map(name => (
-            <option key={name} value={name}>
-              {name}
+          {names.map(option => (
+            <option key={option} value={option}>
+              {option}
             </option>
           ))}
         </select>
@@ -40,10 +44,12 @@ export default function CodeCheck({ t, room, names }: Props) {
           <input
             name='code'
             required
+            value={code}
+            onChange={e => setCode(e.target.value)}
             inputMode='numeric'
             autoComplete='off'
-            pattern='[0-9]{4}'
-            maxLength={4}
+            pattern={`[0-9]{${CODE_LENGTH}}`}
+            maxLength={CODE_LENGTH}
             placeholder={t.code}
             aria-label={t.yourCode}
             className='field w-full min-w-0 text-center tracking-[0.4em] placeholder:tracking-normal'

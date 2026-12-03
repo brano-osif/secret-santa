@@ -1,11 +1,16 @@
-import { createHash, randomBytes, randomInt } from 'crypto';
+import { createHmac, randomBytes, randomInt } from 'crypto';
+import type { Reference } from 'firebase-admin/database';
 import { db } from './firebaseAdmin';
 import type { Dict } from './i18n';
-import { MAX_NAME_LENGTH, MAX_NAMES, MIN_NAMES } from './limits';
-
-const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const ROOMS_PER_DAY = 5;
-const MAX_WRONG_CODES = 10;
+import {
+  CODE_LENGTH,
+  MAX_NAME_LENGTH,
+  MAX_NAMES,
+  MAX_WRONG_CODES_PER_DAY,
+  MIN_NAMES,
+  ROOM_LIFETIME_DAYS,
+  ROOMS_PER_IP_PER_DAY,
+} from './limits';
 
 export type Room = {
   names: string[];
@@ -14,15 +19,57 @@ export type Room = {
   expiresAt: number;
 };
 
-const rooms = db.ref('/rooms');
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ROOM_ID_PATTERN = /^[\w-]{11}$/;
+const FIREBASE_FORBIDDEN_KEY_CHARS = /[.#$/[\]\u0000-\u001F\u007F]/;
 
-function makeChain(names: string[]): Record<string, string> {
-  const s = [...names];
-  for (let i = s.length - 1; i > 0; i--) {
+const rooms = db.ref('/rooms');
+const codeAttempts = db.ref('/codeAttempts');
+const limits = db.ref('/limits');
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function shuffle<T>(items: T[]): T[] {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
     const j = randomInt(i + 1);
-    [s[i], s[j]] = [s[j], s[i]];
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
-  return Object.fromEntries(s.map((n, i) => [n, s[(i + 1) % s.length]]));
+  return shuffled;
+}
+
+function giftLoop(names: string[]): Record<string, string> {
+  const order = shuffle(names);
+  return Object.fromEntries(
+    order.map((giver, i) => [giver, order[(i + 1) % order.length]]),
+  );
+}
+
+function newRoomId() {
+  return randomBytes(8).toString('base64url');
+}
+
+function newCode() {
+  return randomInt(10 ** CODE_LENGTH)
+    .toString()
+    .padStart(CODE_LENGTH, '0');
+}
+
+function ipHashKey() {
+  const secret = process.env.SANTA_PROXY_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production')
+    throw new Error('SANTA_PROXY_SECRET is required in production');
+  return 'local';
+}
+
+function hashIp(ip: string) {
+  return createHmac('sha256', ipHashKey())
+    .update(ip)
+    .digest('hex')
+    .slice(0, 32);
 }
 
 export function cleanNames(raw: string[]): string[] | keyof Dict {
@@ -30,40 +77,42 @@ export function cleanNames(raw: string[]): string[] | keyof Dict {
   if (names.length < MIN_NAMES) return 'errorMinNames';
   if (names.length > MAX_NAMES) return 'errorMaxNames';
   if (names.some(n => n.length > MAX_NAME_LENGTH)) return 'errorNameLength';
-  if (names.some(n => /[.#$/[\]\u0000-\u001F\u007F]/.test(n)))
+  if (names.some(n => FIREBASE_FORBIDDEN_KEY_CHARS.test(n)))
     return 'errorBadChars';
   if (new Set(names.map(n => n.toLowerCase())).size !== names.length)
     return 'errorDuplicate';
   return names;
 }
 
-function hashKey(value: string) {
-  return createHash('sha256').update(value).digest('hex').slice(0, 32);
-}
-
 export async function allowRoomCreation(ip: string): Promise<boolean> {
-  const day = new Date().toISOString().slice(0, 10);
-  const { committed } = await db
-    .ref(`/limits/${day}/${hashKey(ip)}`)
-    .transaction(n => ((n ?? 0) >= ROOMS_PER_DAY ? undefined : (n ?? 0) + 1));
+  const { committed } = await limits
+    .child(today())
+    .child(hashIp(ip))
+    .transaction(count =>
+      (count ?? 0) >= ROOMS_PER_IP_PER_DAY ? undefined : (count ?? 0) + 1,
+    );
   return committed;
 }
 
 export async function createRoom(names: string[]): Promise<string> {
-  const id = randomBytes(8).toString('base64url');
+  const id = newRoomId();
   await rooms.child(id).set({
     names,
-    assignments: makeChain(names),
-    expiresAt: Date.now() + ROOM_TTL_MS,
+    assignments: giftLoop(names),
+    expiresAt: Date.now() + ROOM_LIFETIME_DAYS * DAY_MS,
   });
   return id;
 }
 
 export async function getRoom(id: string): Promise<Room | null> {
-  if (!/^[\w-]{11}$/.test(id)) return null;
+  if (!ROOM_ID_PATTERN.test(id)) return null;
   const room = (await rooms.child(id).get()).val();
   if (!room || room.expiresAt < Date.now()) return null;
   return { ...room, claims: room.claims ?? {} };
+}
+
+function isClaimedWith(room: Room, name: string, code: string) {
+  return Object.hasOwn(room.claims, name) && room.claims[name] === code;
 }
 
 export async function getRecipient(
@@ -72,9 +121,19 @@ export async function getRecipient(
   code: string,
 ): Promise<string | null> {
   const room = await getRoom(id);
-  if (!room || !code || !Object.hasOwn(room.claims, name)) return null;
-  if (room.claims[name] !== code) return null;
+  if (!room || !isClaimedWith(room, name, code)) return null;
   return room.assignments[name] ?? null;
+}
+
+async function takeAttempt(counter: Reference): Promise<boolean> {
+  const { committed } = await counter.transaction(count =>
+    (count ?? 0) >= MAX_WRONG_CODES_PER_DAY ? undefined : (count ?? 0) + 1,
+  );
+  return committed;
+}
+
+async function giveAttemptBack(counter: Reference) {
+  await counter.transaction(count => Math.max((count ?? 1) - 1, 0));
 }
 
 export async function checkCode(
@@ -84,38 +143,46 @@ export async function checkCode(
 ): Promise<'ok' | 'wrong' | 'locked'> {
   const room = await getRoom(id);
   if (!room || !Object.hasOwn(room.claims, name)) return 'wrong';
-  const attempts = rooms.child(id).child('wrongCodes').child(name);
-  const { committed } = await attempts.transaction(n =>
-    (n ?? 0) >= MAX_WRONG_CODES ? undefined : (n ?? 0) + 1,
-  );
-  if (!committed) return 'locked';
-  if (room.claims[name] !== code) return 'wrong';
-  await attempts.transaction(n => Math.max((n ?? 1) - 1, 0));
+  const wrongCodes = codeAttempts.child(id).child(name).child(today());
+  if (!(await takeAttempt(wrongCodes))) return 'locked';
+  if (!isClaimedWith(room, name, code)) return 'wrong';
+  await giveAttemptBack(wrongCodes);
   return 'ok';
 }
 
 export async function claim(id: string, name: string): Promise<string | null> {
   const room = await getRoom(id);
   if (!room || !room.names.includes(name)) return null;
-  const code = randomInt(10000).toString().padStart(4, '0');
+  const code = newCode();
   const { committed } = await rooms
     .child(id)
     .child('claims')
     .child(name)
-    .transaction(curr => (curr ? undefined : code));
+    .transaction(existing => (existing ? undefined : code));
   return committed ? code : null;
 }
 
-export async function deleteExpired(): Promise<number> {
-  const old = await rooms.orderByChild('expiresAt').endAt(Date.now()).get();
-  const updates: Record<string, null> = {};
-  old.forEach(r => {
-    updates[r.key!] = null;
+async function deleteExpiredRooms(): Promise<number> {
+  const expired = await rooms.orderByChild('expiresAt').endAt(Date.now()).get();
+  const removals: Record<string, null> = {};
+  expired.forEach(room => {
+    removals[`rooms/${room.key}`] = null;
+    removals[`codeAttempts/${room.key}`] = null;
   });
-  const today = new Date().toISOString().slice(0, 10);
-  const limits = (await db.ref('/limits').get()).val() ?? {};
-  const staleLimits = Object.keys(limits).filter(day => day < today);
-  await rooms.update(updates);
-  await Promise.all(staleLimits.map(day => db.ref(`/limits/${day}`).remove()));
-  return Object.keys(updates).length;
+  await db.ref().update(removals);
+  return expired.numChildren();
+}
+
+async function deleteOldRateLimits() {
+  const days = Object.keys((await limits.get()).val() ?? {});
+  const current = today();
+  await Promise.all(
+    days.filter(day => day < current).map(day => limits.child(day).remove()),
+  );
+}
+
+export async function deleteExpired(): Promise<number> {
+  const deleted = await deleteExpiredRooms();
+  await deleteOldRateLimits();
+  return deleted;
 }

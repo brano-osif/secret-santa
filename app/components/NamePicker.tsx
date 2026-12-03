@@ -1,14 +1,14 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { claimName } from '../actions';
+import { claimNameAction } from '../actions';
 import { Dict, fmt } from '@/lib/i18n';
 
 type Props = { t: Dict; room: string; names: string[]; taken: string[] };
 
 export default function NamePicker({ t, room, names, taken }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [state, formAction, pending] = useActionState(claimName, {
+  const [state, formAction, pending] = useActionState(claimNameAction, {
     error: null,
   });
 
@@ -42,24 +42,26 @@ export default function NamePicker({ t, room, names, taken }: Props) {
     );
   }
 
-  const done = taken.length;
+  const drawnCount = taken.length;
 
   return (
     <section className='flex flex-col gap-5'>
       <div className='flex flex-col gap-2'>
         <div className='flex justify-between text-sm text-cream/60'>
           <span>{t.drawn}</span>
-          <span>{fmt(t.progress, { done, total: names.length })}</span>
+          <span>
+            {fmt(t.progress, { done: drawnCount, total: names.length })}
+          </span>
         </div>
         <div className='h-1.5 overflow-hidden rounded-full bg-cream/10'>
           <div
             className='h-full rounded-full bg-gold transition-all'
-            style={{ width: `${(done / names.length) * 100}%` }}
+            style={{ width: `${(drawnCount / names.length) * 100}%` }}
           />
         </div>
       </div>
 
-      {done === names.length && (
+      {drawnCount === names.length && (
         <p className='card px-6 py-5 text-lg'>{t.allDrawn}</p>
       )}
 

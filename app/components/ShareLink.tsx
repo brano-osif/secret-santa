@@ -1,28 +1,44 @@
 'use client';
 
-import { useSyncExternalStore, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { Dict } from '@/lib/i18n';
 
-const noop = () => () => {};
+const neverChanges = () => () => {};
 
 export default function ShareLink({ t }: { t: Dict }) {
-  const url = useSyncExternalStore(
-    noop,
+  const roomUrl = useSyncExternalStore(
+    neverChanges,
     () => window.location.origin + window.location.pathname,
     () => '',
   );
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const urlRef = useRef<HTMLParagraphElement>(null);
 
   async function copy() {
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(roomUrl);
+      setCopied(true);
+    } catch {
+      setCopyFailed(true);
+      if (urlRef.current)
+        window.getSelection()?.selectAllChildren(urlRef.current);
+    }
   }
 
   return (
     <section className='card reveal flex flex-col gap-4 px-5 py-6'>
       <p className='font-display text-3xl text-gold'>{t.shareTitle}</p>
       <p className='text-sm text-cream/70'>{t.shareText}</p>
-      <p className='field break-all text-left text-sm select-all'>{url}</p>
+      <p className='text-sm font-semibold text-gold'>{t.shareWarning}</p>
+      <p ref={urlRef} className='field break-all text-left text-sm select-all'>
+        {roomUrl}
+      </p>
+      {copyFailed && (
+        <p role='alert' className='text-sm text-gold'>
+          {t.copyManually}
+        </p>
+      )}
       <button type='button' onClick={copy} className='btn-primary'>
         {copied ? t.copied : t.copy}
       </button>

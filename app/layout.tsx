@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Geist, Lobster } from 'next/font/google';
 import { getDict } from '@/lib/lang';
-import { setLang } from './actions';
+import { setLangAction } from './actions';
 import './globals.css';
 
 const geistSans = Geist({
@@ -34,24 +34,23 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const t = await getDict();
-  const lang = t.lang;
 
   return (
-    <html lang={lang}>
+    <html lang={t.lang}>
       <body
         className={`${geistSans.variable} ${lobster.variable} antialiased christmas`}>
         <div className='flex min-h-screen justify-center px-5 py-14 font-sans'>
           <main className='flex w-full max-w-[420px] flex-col gap-8'>
             <form
-              action={setLang}
+              action={setLangAction}
               className='flex justify-end gap-1 text-xs font-semibold'>
               {(['sk', 'en'] as const).map(l => (
                 <button
                   key={l}
                   name='lang'
                   value={l}
-                  aria-pressed={l === lang}
-                  className={`rounded-full px-3 py-1 uppercase tracking-widest ${l === lang ? 'bg-cream/15 text-cream' : 'text-cream/50 hover:text-cream'}`}>
+                  aria-pressed={l === t.lang}
+                  className={`rounded-full px-3 py-1 uppercase tracking-widest ${l === t.lang ? 'bg-cream/15 text-cream' : 'text-cream/50 hover:text-cream'}`}>
                   {l}
                 </button>
               ))}
